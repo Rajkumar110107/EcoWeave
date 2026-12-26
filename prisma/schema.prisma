@@ -1,0 +1,1692 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleKey {
+  STUDENT
+  MENTOR
+  ADMIN
+  AMBASSADOR
+  PARTNER
+}
+
+enum AuthAuditEvent {
+  REGISTER_SUCCESS
+  REGISTER_DUPLICATE_EMAIL
+  REGISTER_BLOCKED_ROLE
+  LOGIN_SUCCESS
+  LOGIN_FAILURE
+  LOGOUT
+  EMAIL_VERIFIED
+  EMAIL_VERIFY_INVALID
+  VERIFICATION_RESENT
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  PASSWORD_RESET_INVALID
+  UNAUTHORIZED_ACCESS
+  ADMIN_PROVISIONED
+  USER_UPDATED
+  USER_SUSPENDED
+  USER_ROLE_CHANGED
+  ACCOUNT_APPROVED
+  ACCOUNT_REJECTED
+  RESEARCH_ACTION
+  IDEA_REVIEWED
+  AMBASSADOR_ACTION
+  CERTIFICATE_ISSUED
+  ANNOUNCEMENT_ACTION
+  DOCUMENT_REVIEWED
+  SUPPORT_UPDATED
+  EMAIL_RETRY
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         RoleKey  @unique
+  name        String
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  name                String?
+  email               String               @unique
+  emailVerified       DateTime?
+  image               String?
+  passwordHash        String?
+  isActive            Boolean              @default(true)
+  isSuspended         Boolean              @default(false)
+  suspensionReason    String?              @db.Text
+  isVerifiedAccount   Boolean              @default(false)
+  approvalStatus      ApprovalStatus       @default(APPROVED)
+  availabilityStatus  String?
+  assignedRegion      String?
+  roleId              String
+  role                Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  profile             UserProfile?
+  accounts            Account[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs           AuthAuditLog[]
+
+  // Student Portal relations
+  storedFiles            StoredFile[]
+  internshipApplications InternshipApplication[]
+  studentProjects        StudentProject[]        @relation("StudentAssignedProjects")
+  mentoredProjects       StudentProject[]        @relation("MentorAssignedProjects")
+  projectSubmissions     ProjectSubmission[]
+  courseEnrollments      CourseEnrollment[]
+  lessonProgress         LessonProgress[]
+  assignmentSubmissions  AssignmentSubmission[]
+  assessmentAttempts     AssessmentAttempt[]
+  mentoredResearch       ResearchProject[]       @relation("ResearchMentor")
+  researchRequests       ResearchJoinRequest[]
+  researchIdeas          ResearchIdea[]
+  payments               Payment[]
+  issuedDocuments        IssuedDocument[]
+  digitalIdCard          DigitalIdCard?
+  notifications          Notification[]
+  supportTickets         SupportTicket[]
+  ambassadorApplication  AmbassadorApplication?
+  activities             StudentActivity[]
+
+  // Internship Management System (IMS) relations
+  statusChangesMade         ApplicationStatusHistory[] @relation("StatusChangedBy")
+  internshipMentorLinks     InternshipMentor[]         @relation("InternshipMentorUser")
+  studentMentorAssignments  MentorAssignment[]         @relation("AssignedStudent")
+  mentorAssignments         MentorAssignment[]         @relation("AssignedMentor")
+  assignmentsCreated        MentorAssignment[]         @relation("AssignmentCreatedBy")
+  internshipTasksAssigned   InternshipTask[]           @relation("TaskStudent")
+  internshipTasksCreated    InternshipTask[]           @relation("TaskMentor")
+  internshipMilestonesFor   InternshipMilestone[]      @relation("MilestoneStudent")
+  internshipMilestonesBy    InternshipMilestone[]      @relation("MilestoneMentor")
+  internshipSubmissions     InternshipSubmission[]     @relation("SubmissionStudent")
+  mentorFeedbackGiven       MentorFeedback[]           @relation("FeedbackMentor")
+  mentorFeedbackReceived    MentorFeedback[]           @relation("FeedbackStudent")
+  evaluationsGiven          InternshipEvaluation[]     @relation("EvaluationMentor")
+  evaluationsReceived       InternshipEvaluation[]     @relation("EvaluationStudent")
+  internshipCompletions     InternshipCompletion[]     @relation("CompletionStudent")
+  completionsApproved       InternshipCompletion[]     @relation("CompletionApprovedBy")
+
+  // Mentor Portal extensions
+  mentorNotesWritten        MentorStudentNote[]        @relation("NoteMentor")
+  mentorNotesAbout          MentorStudentNote[]        @relation("NoteStudent")
+  attendanceRecorded        AttendanceRecord[]         @relation("AttendanceMentor")
+  attendanceForStudent      AttendanceRecord[]         @relation("AttendanceStudent")
+  messagesSent              MentorMessage[]            @relation("MessageSender")
+  messagesReceived          MentorMessage[]            @relation("MessageRecipient")
+  announcementsPosted       MentorAnnouncement[]       @relation("AnnouncementMentor")
+
+  // LMS extensions
+  coursesInstructed         Course[]                   @relation("CourseInstructor")
+  courseAnnouncementsPosted CourseAnnouncement[]       @relation("CourseAnnouncementInstructor")
+  courseOrders              CourseOrder[]              @relation("OrderStudent")
+  courseCertificates        CourseCertificate[]        @relation("CertificateStudent")
+  assessmentsGraded         AssessmentAttempt[]        @relation("AttemptGradedBy")
+
+  // Research & Innovation Hub + Ambassador extensions
+  researchProposals           ResearchProposal[]       @relation("ResearchProposalStudent")
+  researchSubmissions         ResearchSubmission[]     @relation("ResearchSubmissionStudent")
+  researchSubmissionsReviewed ResearchSubmission[]     @relation("ResearchSubmissionReviewer")
+  researchTasksAssigned       ResearchTask[]           @relation("ResearchTaskStudent")
+  researchTasksCreated        ResearchTask[]           @relation("ResearchTaskMentor")
+  researchEvaluationsReceived ResearchEvaluation[]     @relation("ResearchEvalStudent")
+  researchEvaluationsGiven    ResearchEvaluation[]     @relation("ResearchEvalMentor")
+  researchPublicationsCreated ResearchPublication[]    @relation("ResearchPublicationAuthor")
+  ambassadorReportsSubmitted  AmbassadorReport[]       @relation("AmbassadorReportAuthor")
+  ambassadorTasksAssigned     AmbassadorTask[]         @relation("AmbassadorTaskAssignee")
+  ambassadorAchievements      AmbassadorAchievement[]  @relation("AmbassadorAchievementHolder")
+  ambassadorAwardsGiven       AmbassadorAchievement[]  @relation("AmbassadorAchievementIssuer")
+
+  // Notification, Email, Messaging & Support extensions
+  notificationPreference      NotificationPreference?
+  emailLogs                   EmailLog[]
+  conversationsCreated        Conversation[]           @relation("ConversationCreator")
+  conversationParticipants    ConversationParticipant[]
+  messagesSentInConversations Message[]                @relation("ConversationMessageSender")
+  announcementsCreated        Announcement[]           @relation("AnnouncementAuthor")
+  supportTicketsAssigned      SupportTicket[]          @relation("SupportAssignee")
+  supportTicketMessages       SupportTicketMessage[]
+
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([roleId])
+  @@index([email])
+}
+
+model UserProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Shared / academic fields
+  mobileNumber       String?
+  college            String?
+  institution        String?
+  department         String?
+  degree             String?
+  academicYear       String?
+  website            String?
+  avatarUrl          String?
+  bio                String?  @db.Text
+  githubUrl          String?
+  linkedinUrl        String?
+
+  // Student fields
+  skills             String?
+  areasOfInterest    String?
+  projectsSummary    String?  @db.Text
+  experienceSummary  String?  @db.Text
+
+  // Notification / account preferences
+  emailNotifications Boolean  @default(true)
+  deadlineReminders  Boolean  @default(true)
+
+  // Mentor fields
+  qualification      String?
+  education          String?  @db.Text
+  areasOfExpertise   String?
+  researchExperience String?  @db.Text
+
+  // Ambassador fields
+  motivation         String?  @db.Text
+
+  // Industry Partner fields
+  organizationName   String?
+  contactPerson      String?
+  phoneNumber        String?
+  organizationType   String?
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@index([expires])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expires   DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model AuthAuditLog {
+  id        String         @id @default(cuid())
+  userId    String?
+  user      User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email     String?
+  event     AuthAuditEvent
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime       @default(now())
+
+  @@index([userId])
+  @@index([event])
+  @@index([createdAt])
+}
+
+/* ==========================================
+   STUDENT PORTAL MODELS
+========================================== */
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  SHORTLISTED
+  SELECTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ProjectStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  REVISION_REQUESTED
+  COMPLETED
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum AssignmentStatus {
+  PENDING
+  SUBMITTED
+  REVIEWED
+}
+
+enum ResearchJoinStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum IdeaStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  REVISION_REQUESTED
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  FAILED
+  REFUNDED
+}
+
+enum DocumentType {
+  OFFER_LETTER
+  ONBOARDING_DOCUMENT
+  PAYMENT_RECEIPT
+  COURSE_CERTIFICATE
+  INTERNSHIP_CERTIFICATE
+  AMBASSADOR_CERTIFICATE
+}
+
+enum NotificationCategory {
+  APPLICATION_UPDATE
+  INTERNSHIP_SELECTION
+  PROJECT_ASSIGNMENT
+  MENTOR_FEEDBACK
+  COURSE_UPDATE
+  PAYMENT_CONFIRMATION
+  ASSESSMENT_RESULT
+  CERTIFICATE_ISSUANCE
+  NEW_MESSAGE
+  ANNOUNCEMENT
+  RESEARCH_UPDATE
+  AMBASSADOR_UPDATE
+  ACCOUNT_UPDATE
+  GENERAL
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model StoredFile {
+  id                 String                 @id @default(cuid())
+  userId             String
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose            String
+  category           String                 @default("GENERAL")
+  originalName       String
+  mimeType           String
+  sizeBytes          Int
+  storageProvider    String                 @default("LOCAL")
+  storageKey         String                 @unique
+  verificationStatus FileVerificationStatus @default(PENDING)
+  reviewNote         String?                @db.Text
+  reviewedById       String?
+  reviewedAt         DateTime?
+  replacedById       String?
+  createdAt          DateTime               @default(now())
+
+  @@index([userId])
+  @@index([purpose])
+  @@index([category])
+  @@index([verificationStatus])
+}
+
+model Internship {
+  id                   String                  @id @default(cuid())
+  slug                 String                  @unique
+  title                String
+  domain               String
+  summary              String
+  description          String                  @db.Text
+  eligibility          String                  @db.Text
+  requiredSkills       String?                 @db.Text
+  durationLabel        String
+  formatLabel          String                  @default("Remote-First")
+  mode                 String                  @default("Remote")
+  location             String?
+  openings             Int                     @default(1)
+  isPaid               Boolean                 @default(false)
+  stipendAmountCents   Int?
+  stipendCurrency      String                  @default("INR")
+  applicationQuestions Json?
+  requiredDocuments    String?                 @db.Text
+  status               InternshipStatus        @default(PUBLISHED)
+  isOpen               Boolean                 @default(true)
+  deadline             DateTime?
+  applications         InternshipApplication[]
+  mentors              InternshipMentor[]
+  assignments          MentorAssignment[]
+  tasks                InternshipTask[]
+  milestones           InternshipMilestone[]
+  evaluations          InternshipEvaluation[]
+  completions          InternshipCompletion[]
+  announcements        MentorAnnouncement[]
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@index([domain])
+  @@index([isOpen])
+  @@index([status])
+  @@index([deadline])
+}
+
+model InternshipApplication {
+  id                 String                     @id @default(cuid())
+  studentId          String
+  student            User                       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  internshipId       String
+  internship         Internship                 @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  status             ApplicationStatus          @default(SUBMITTED)
+  coverNote          String?                    @db.Text
+  answers            Json?
+  resumeFileId       String?
+  decisionNote       String?                    @db.Text
+  internalNotes      String?                    @db.Text
+  infoRequested      Boolean                    @default(false)
+  infoRequestMessage String?                    @db.Text
+  statusHistory      ApplicationStatusHistory[]
+  assignment         MentorAssignment?
+  completion         InternshipCompletion?
+  submittedAt        DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  @@unique([studentId, internshipId])
+  @@index([studentId])
+  @@index([internshipId])
+  @@index([status])
+  @@index([submittedAt])
+}
+
+model StudentProject {
+  id          String              @id @default(cuid())
+  studentId   String
+  student     User                @relation("StudentAssignedProjects", fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId    String?
+  mentor      User?               @relation("MentorAssignedProjects", fields: [mentorId], references: [id], onDelete: SetNull)
+  title       String
+  domain      String
+  description String              @db.Text
+  status      ProjectStatus       @default(IN_PROGRESS)
+  dueDate     DateTime?
+  milestones  ProjectMilestone[]
+  submissions ProjectSubmission[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([studentId])
+  @@index([mentorId])
+}
+
+model ProjectMilestone {
+  id          String          @id @default(cuid())
+  projectId   String
+  project     StudentProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  dueDate     DateTime?
+  status      MilestoneStatus @default(PENDING)
+  orderIndex  Int             @default(0)
+  createdAt   DateTime        @default(now())
+
+  @@index([projectId])
+}
+
+model ProjectSubmission {
+  id             String         @id @default(cuid())
+  projectId      String
+  project        StudentProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  version        Int            @default(1)
+  notes          String?        @db.Text
+  deliverableUrl String?
+  fileId         String?
+  mentorFeedback String?        @db.Text
+  submittedAt    DateTime       @default(now())
+
+  @@index([projectId])
+  @@index([studentId])
+}
+
+model Course {
+  id              String               @id @default(cuid())
+  code            String               @unique
+  slug            String?              @unique
+  title           String
+  category        String
+  categoryId      String?
+  categoryRef     CourseCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subject         String?
+  thumbnailUrl    String?
+  level           String
+  format          String
+  durationLabel   String?
+  summary         String
+  description     String               @db.Text
+  outcomes        String?              @db.Text
+  prerequisites   String?              @db.Text
+  tags            String?
+  isFree          Boolean              @default(true)
+  priceCents      Int                  @default(0)
+  currency        String               @default("INR")
+  enrollmentLimit Int?
+  instructorId    String?
+  instructor      User?                @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: SetNull)
+  status          CourseStatus         @default(PUBLISHED)
+  isPublished     Boolean              @default(true)
+  modules         CourseModule[]
+  lessons         CourseLesson[]
+  resources       CourseResource[]
+  assignments     CourseAssignment[]
+  assessments     CourseAssessment[]
+  enrollments     CourseEnrollment[]
+  announcements   CourseAnnouncement[]
+  orders          CourseOrder[]
+  certificates    CourseCertificate[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([category])
+  @@index([categoryId])
+  @@index([instructorId])
+  @@index([status])
+  @@index([isPublished])
+}
+
+model CourseLesson {
+  id              String           @id @default(cuid())
+  courseId        String
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  moduleId        String?
+  module          CourseModule?    @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  orderIndex      Int
+  title           String
+  lessonType      LessonType       @default(TEXT)
+  durationMinutes Int              @default(25)
+  content         String           @db.Text
+  videoUrl        String?
+  resourceUrl     String?
+  fileId          String?
+  isDraft         Boolean          @default(false)
+  progress        LessonProgress[]
+
+  @@index([courseId, orderIndex])
+  @@index([moduleId])
+}
+
+model CourseEnrollment {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrolledAt  DateTime  @default(now())
+  completedAt DateTime?
+
+  @@unique([studentId, courseId])
+  @@index([studentId])
+}
+
+model LessonProgress {
+  id          String       @id @default(cuid())
+  studentId   String
+  student     User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      CourseLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  isCompleted Boolean      @default(false)
+  completedAt DateTime?
+
+  @@unique([studentId, lessonId])
+  @@index([studentId])
+}
+
+model CourseResource {
+  id           String   @id @default(cuid())
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  resourceType String   @default("PDF")
+  fileId       String?
+  fileUrl      String
+  createdAt    DateTime @default(now())
+
+  @@index([courseId])
+}
+
+model CourseAssignment {
+  id           String                 @id @default(cuid())
+  courseId     String
+  course       Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title        String
+  instructions String                 @db.Text
+  dueDate      DateTime?
+  submissions  AssignmentSubmission[]
+
+  @@index([courseId])
+}
+
+model AssignmentSubmission {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   CourseAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  responseText String?          @db.Text
+  fileId       String?
+  status       AssignmentStatus @default(SUBMITTED)
+  feedback     String?          @db.Text
+  submittedAt  DateTime         @default(now())
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+}
+
+model CourseAssessment {
+  id                    String               @id @default(cuid())
+  courseId              String
+  course                Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title                 String
+  description           String
+  passingScore          Int                  @default(60)
+  attemptLimit          Int?
+  dueDate               DateTime?
+  manualGradingRequired Boolean              @default(false)
+  questions             Json
+  questionItems         AssessmentQuestion[]
+  attempts              AssessmentAttempt[]
+
+  @@index([courseId])
+}
+
+model AssessmentAttempt {
+  id                 String           @id @default(cuid())
+  assessmentId       String
+  assessment         CourseAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  studentId          String
+  student            User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers            Json
+  scorePercent       Int
+  manualScore        Int?
+  finalScorePercent  Int?
+  needsManualGrading Boolean          @default(false)
+  instructorFeedback String?          @db.Text
+  gradedById         String?
+  gradedBy           User?            @relation("AttemptGradedBy", fields: [gradedById], references: [id], onDelete: SetNull)
+  gradedAt           DateTime?
+  passed             Boolean
+  attemptedAt        DateTime         @default(now())
+
+  @@index([studentId])
+  @@index([assessmentId])
+  @@index([needsManualGrading])
+}
+
+model ResearchProject {
+  id               String                @id @default(cuid())
+  slug             String                @unique
+  title            String
+  domain           String
+  summary          String
+  description      String                @db.Text
+  objectives       String?               @db.Text
+  eligibility      String?               @db.Text
+  durationLabel    String?
+  participantLimit Int?
+  mentorId         String?
+  mentor           User?                 @relation("ResearchMentor", fields: [mentorId], references: [id], onDelete: SetNull)
+  status           ResearchStatus        @default(PUBLISHED)
+  isPublic         Boolean               @default(true)
+  isOpen           Boolean               @default(true)
+  completedAt      DateTime?
+  milestones       ResearchMilestone[]
+  requests         ResearchJoinRequest[]
+  proposals        ResearchProposal[]
+  submissions      ResearchSubmission[]
+  tasks            ResearchTask[]
+  evaluations      ResearchEvaluation[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@index([domain])
+  @@index([status, isPublic])
+  @@index([mentorId])
+}
+
+model ResearchMilestone {
+  id         String          @id @default(cuid())
+  researchId String
+  research   ResearchProject @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  title      String
+  dueDate    DateTime?
+  status     MilestoneStatus @default(PENDING)
+  orderIndex Int             @default(0)
+
+  @@index([researchId])
+}
+
+model ResearchJoinRequest {
+  id         String             @id @default(cuid())
+  studentId  String
+  student    User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  researchId String
+  research   ResearchProject    @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  statement  String             @db.Text
+  status     ResearchJoinStatus @default(PENDING)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@unique([studentId, researchId])
+  @@index([studentId])
+}
+
+model ResearchIdea {
+  id               String     @id @default(cuid())
+  studentId        String
+  student          User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title            String
+  domain           String
+  category         String?
+  problemStatement String?    @db.Text
+  proposedSolution String?    @db.Text
+  summary          String     @db.Text
+  methodology      String?    @db.Text
+  fileId           String?
+  isDraft          Boolean    @default(false)
+  status           IdeaStatus @default(SUBMITTED)
+  reviewNote       String?    @db.Text
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([studentId])
+  @@index([status])
+  @@index([domain])
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  studentId    String
+  student      User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  reference    String        @unique
+  description  String
+  amountCents  Int
+  currency     String        @default("INR")
+  status       PaymentStatus @default(PENDING)
+  verifiedAt   DateTime?
+  receiptDocId String?
+  createdAt    DateTime      @default(now())
+
+  @@index([studentId])
+  @@index([status])
+}
+
+model IssuedDocument {
+  id            String       @id @default(cuid())
+  studentId     String
+  student       User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  type          DocumentType
+  title         String
+  referenceCode String       @unique
+  fileId        String?
+  issuedBy      String       @default("EcoWeave Technologies")
+  isApproved    Boolean      @default(false)
+  issuedAt      DateTime?
+  metadata      Json?
+  createdAt     DateTime     @default(now())
+
+  @@index([studentId])
+  @@index([type])
+  @@index([isApproved])
+}
+
+model DigitalIdCard {
+  id          String    @id @default(cuid())
+  studentId   String    @unique
+  student     User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  cardNumber  String    @unique
+  cohortLabel String?
+  isApproved  Boolean   @default(false)
+  issuedAt    DateTime?
+  validUntil  DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  NotificationCategory @default(GENERAL)
+  title     String
+  message   String               @db.Text
+  linkHref  String?
+  isRead    Boolean              @default(false)
+  createdAt DateTime             @default(now())
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+model SupportTicket {
+  id           String                 @id @default(cuid())
+  studentId    String
+  student      User                   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assignedToId String?
+  assignedTo   User?                  @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  subject      String
+  category     String
+  message      String                 @db.Text
+  status       SupportTicketStatus    @default(OPEN)
+  response     String?                @db.Text
+  internalNote String?                @db.Text
+  messages     SupportTicketMessage[]
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([studentId])
+  @@index([assignedToId])
+  @@index([status])
+}
+
+model AmbassadorApplication {
+  id                   String   @id @default(cuid())
+  studentId            String   @unique
+  student              User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  college              String
+  department           String
+  academicYear         String
+  skills               String?
+  interests            String?
+  leadershipExperience String?  @db.Text
+  motivation           String   @db.Text
+  socialLinks          String?
+  fileId               String?
+  isDraft              Boolean  @default(false)
+  assignedRegion       String?
+  responsibilities     String?  @db.Text
+  adminNote            String?  @db.Text
+  status               String   @default("SUBMITTED")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([status])
+}
+
+model StudentActivity {
+  id        String   @id @default(cuid())
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  action    String
+  detail    String
+  linkHref  String?
+  createdAt DateTime @default(now())
+
+  @@index([studentId, createdAt])
+}
+
+/* ==========================================
+   INTERNSHIP MANAGEMENT SYSTEM (IMS)
+========================================== */
+
+enum InternshipStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  ARCHIVED
+}
+
+enum InternshipTaskStatus {
+  TODO
+  IN_PROGRESS
+  SUBMITTED
+  REVISION_REQUESTED
+  APPROVED
+  CANCELLED
+  CLOSED
+}
+
+enum SubmissionReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REVISION_REQUESTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+enum CompletionStatus {
+  IN_PROGRESS
+  PENDING_ADMIN_APPROVAL
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+model ApplicationStatusHistory {
+  id            String                @id @default(cuid())
+  applicationId String
+  application   InternshipApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  changedById   String
+  changedBy     User                  @relation("StatusChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+  note          String?               @db.Text
+  createdAt     DateTime              @default(now())
+
+  @@index([applicationId])
+  @@index([changedById])
+  @@index([createdAt])
+}
+
+model InternshipMentor {
+  id           String     @id @default(cuid())
+  internshipId String
+  internship   Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  mentorId     String
+  mentor       User       @relation("InternshipMentorUser", fields: [mentorId], references: [id], onDelete: Cascade)
+  assignedAt   DateTime   @default(now())
+
+  @@unique([internshipId, mentorId])
+  @@index([mentorId])
+}
+
+model MentorAssignment {
+  id            String                @id @default(cuid())
+  applicationId String                @unique
+  application   InternshipApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  internshipId  String
+  internship    Internship            @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       User                  @relation("AssignedStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId      String
+  mentor        User                  @relation("AssignedMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  assignedById  String
+  assignedBy    User                  @relation("AssignmentCreatedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  feedback      MentorFeedback[]
+  evaluation    InternshipEvaluation?
+  completion    InternshipCompletion?
+  mentorNotes   MentorStudentNote[]
+  attendance    AttendanceRecord[]
+  messages      MentorMessage[]
+  assignedAt    DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([internshipId])
+  @@index([studentId])
+  @@index([mentorId])
+}
+
+model InternshipTask {
+  id              String                 @id @default(cuid())
+  internshipId    String
+  internship      Internship             @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  studentId       String?
+  student         User?                  @relation("TaskStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  mentorId        String
+  mentor          User                   @relation("TaskMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  title           String
+  description     String                 @db.Text
+  deliverableSpec String?                @db.Text
+  resourceUrl     String?
+  resourceFileId  String?
+  startDate       DateTime?
+  dueDate         DateTime?
+  status          InternshipTaskStatus   @default(TODO)
+  submissions     InternshipSubmission[]
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([internshipId])
+  @@index([studentId])
+  @@index([mentorId])
+  @@index([dueDate])
+}
+
+model InternshipMilestone {
+  id           String          @id @default(cuid())
+  internshipId String
+  internship   Internship      @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  studentId    String?
+  student      User?           @relation("MilestoneStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  mentorId     String
+  mentor       User            @relation("MilestoneMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  title        String
+  description  String?         @db.Text
+  dueDate      DateTime?
+  status       MilestoneStatus @default(PENDING)
+  orderIndex   Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([internshipId])
+  @@index([studentId])
+  @@index([mentorId])
+}
+
+model InternshipSubmission {
+  id             String                 @id @default(cuid())
+  taskId         String
+  task           InternshipTask         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        User                   @relation("SubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  version        Int                    @default(1)
+  notes          String?                @db.Text
+  deliverableUrl String?
+  fileId         String?
+  status         SubmissionReviewStatus @default(PENDING_REVIEW)
+  reviewedAt     DateTime?
+  reviewedById   String?
+  feedback       MentorFeedback[]
+  submittedAt    DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([taskId])
+  @@index([studentId])
+  @@index([status])
+}
+
+model MentorFeedback {
+  id               String                @id @default(cuid())
+  submissionId     String?
+  submission       InternshipSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  assignmentId     String?
+  assignment       MentorAssignment?     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  mentorId         String
+  mentor           User                  @relation("FeedbackMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  studentId        String
+  student          User                  @relation("FeedbackStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  content          String                @db.Text
+  performanceNote  String?               @db.Text
+  attendanceStatus AttendanceStatus?
+  createdAt        DateTime              @default(now())
+
+  @@index([submissionId])
+  @@index([assignmentId])
+  @@index([mentorId])
+  @@index([studentId])
+}
+
+model InternshipEvaluation {
+  id                       String                @id @default(cuid())
+  assignmentId             String                @unique
+  assignment               MentorAssignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  internshipId             String
+  internship               Internship            @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  studentId                String
+  student                  User                  @relation("EvaluationStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId                 String
+  mentor                   User                  @relation("EvaluationMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  technicalScore           Int
+  communicationScore       Int
+  reliabilityScore         Int
+  teamworkScore            Int?
+  problemSolvingScore      Int?
+  initiativeScore          Int?
+  strengths                String?               @db.Text
+  improvementAreas         String?               @db.Text
+  overallSummary           String                @db.Text
+  recommendedForCompletion Boolean               @default(true)
+  completion               InternshipCompletion?
+  submittedAt              DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+
+  @@index([internshipId])
+  @@index([studentId])
+  @@index([mentorId])
+}
+
+model InternshipCompletion {
+  id               String                @id @default(cuid())
+  applicationId    String                @unique
+  application      InternshipApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  assignmentId     String                @unique
+  assignment       MentorAssignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  internshipId     String
+  internship       Internship            @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  studentId        String
+  student          User                  @relation("CompletionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  evaluationId     String?               @unique
+  evaluation       InternshipEvaluation? @relation(fields: [evaluationId], references: [id], onDelete: SetNull)
+  status           CompletionStatus      @default(IN_PROGRESS)
+  adminNote        String?               @db.Text
+  approvedById     String?
+  approvedBy       User?                 @relation("CompletionApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt       DateTime?
+  certificateDocId String?
+  certificateRef   String?               @unique
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@index([internshipId])
+  @@index([studentId])
+  @@index([status])
+}
+
+/* ==========================================
+   MENTOR PORTAL MODELS
+========================================== */
+
+model MentorStudentNote {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   MentorAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  mentorId     String
+  mentor       User             @relation("NoteMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User             @relation("NoteStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  content      String           @db.Text
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([assignmentId])
+  @@index([mentorId])
+  @@index([studentId])
+}
+
+model AttendanceRecord {
+  id                String           @id @default(cuid())
+  assignmentId      String
+  assignment        MentorAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  internshipId      String
+  studentId         String
+  student           User             @relation("AttendanceStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId          String
+  mentor            User             @relation("AttendanceMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  sessionDate       DateTime
+  sessionTitle      String
+  status            AttendanceStatus
+  participationNote String?          @db.Text
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([assignmentId, sessionDate, sessionTitle])
+  @@index([assignmentId])
+  @@index([mentorId])
+  @@index([studentId])
+}
+
+model MentorMessage {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   MentorAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  senderId     String
+  sender       User             @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId  String
+  recipient    User             @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  body         String           @db.Text
+  isRead       Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+
+  @@index([assignmentId, createdAt])
+  @@index([senderId])
+  @@index([recipientId, isRead])
+}
+
+model MentorAnnouncement {
+  id           String     @id @default(cuid())
+  internshipId String
+  internship   Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  mentorId     String
+  mentor       User       @relation("AnnouncementMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  title        String
+  body         String     @db.Text
+  createdAt    DateTime   @default(now())
+
+  @@index([internshipId, createdAt])
+  @@index([mentorId])
+}
+
+/* ==========================================
+   ADMIN PLATFORM CONTROL MODELS
+========================================== */
+
+model AmbassadorCampaign {
+  id          String             @id @default(cuid())
+  title       String
+  description String             @db.Text
+  region      String?
+  dueDate     DateTime?
+  status      String             @default("ACTIVE")
+  createdById String
+  reports     AmbassadorReport[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([status])
+}
+
+model AmbassadorReport {
+  id                String             @id @default(cuid())
+  campaignId        String
+  campaign          AmbassadorCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  ambassadorId      String
+  ambassador        User               @relation("AmbassadorReportAuthor", fields: [ambassadorId], references: [id], onDelete: Cascade)
+  summary           String             @db.Text
+  eventsOrganized   String?
+  outreachDetails   String?            @db.Text
+  campaignResults   String?            @db.Text
+  evidenceFileId    String?
+  participantsCount Int                @default(0)
+  status            String             @default("SUBMITTED")
+  adminNote         String?            @db.Text
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([campaignId])
+  @@index([ambassadorId])
+  @@index([status])
+}
+
+/* ==========================================
+   LMS, CHECKOUT & CERTIFICATE MODELS
+========================================== */
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  ARCHIVED
+}
+
+enum LessonType {
+  TEXT
+  VIDEO
+  PDF
+  EXTERNAL_LINK
+}
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE
+  SHORT_ANSWER
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  CONFIG_REQUIRED
+}
+
+model CourseCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String   @unique
+  description String?
+  courses     Course[]
+  createdAt   DateTime @default(now())
+}
+
+model CourseModule {
+  id          String         @id @default(cuid())
+  courseId    String
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  orderIndex  Int            @default(0)
+  isDraft     Boolean        @default(false)
+  lessons     CourseLesson[]
+  createdAt   DateTime       @default(now())
+
+  @@index([courseId, orderIndex])
+}
+
+model AssessmentQuestion {
+  id             String           @id @default(cuid())
+  assessmentId   String
+  assessment     CourseAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  orderIndex     Int              @default(0)
+  type           QuestionType     @default(MCQ)
+  prompt         String           @db.Text
+  options        Json?
+  correctIndex   Int?
+  correctBoolean Boolean?
+  points         Int              @default(1)
+
+  @@index([assessmentId, orderIndex])
+}
+
+model CourseAnnouncement {
+  id           String   @id @default(cuid())
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructorId String
+  instructor   User     @relation("CourseAnnouncementInstructor", fields: [instructorId], references: [id], onDelete: Restrict)
+  title        String
+  body         String   @db.Text
+  createdAt    DateTime @default(now())
+
+  @@index([courseId, createdAt])
+  @@index([instructorId])
+}
+
+model CourseOrder {
+  id              String               @id @default(cuid())
+  orderRef        String               @unique
+  studentId       String
+  student         User                 @relation("OrderStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  courseId        String
+  course          Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  amountCents     Int
+  currency        String               @default("INR")
+  provider        String               @default("razorpay")
+  providerOrderId String?              @unique
+  status          OrderStatus          @default(PENDING)
+  transactions    PaymentTransaction[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([studentId])
+  @@index([courseId])
+  @@index([status])
+}
+
+model PaymentTransaction {
+  id                String        @id @default(cuid())
+  orderId           String
+  order             CourseOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  providerPaymentId String?       @unique
+  providerSignature String?
+  amountCents       Int
+  currency          String        @default("INR")
+  status            PaymentStatus @default(PENDING)
+  rawMeta           Json?
+  verifiedAt        DateTime?
+  createdAt         DateTime      @default(now())
+
+  @@index([orderId])
+  @@index([status])
+}
+
+model CourseCertificate {
+  id                String    @id @default(cuid())
+  certificateNumber String    @unique
+  studentId         String
+  student           User      @relation("CertificateStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  courseId          String
+  course            Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  issuedDocumentId  String?   @unique
+  issuedBy          String    @default("EcoWeave Technologies")
+  issuedAt          DateTime  @default(now())
+  revokedAt         DateTime?
+
+  @@unique([studentId, courseId])
+  @@index([courseId])
+}
+
+/* ==========================================
+   RESEARCH & INNOVATION HUB + AMBASSADOR
+========================================== */
+
+enum ResearchStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  COMPLETED
+}
+
+enum ResearchTaskStatus {
+  TODO
+  IN_PROGRESS
+  SUBMITTED
+  REVISION_REQUESTED
+  APPROVED
+  CLOSED
+}
+
+enum AmbassadorTaskStatus {
+  TODO
+  SUBMITTED
+  REVISION_REQUESTED
+  APPROVED
+  CLOSED
+}
+
+model ResearchDomain {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String   @unique
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+}
+
+model ResearchProposal {
+  id         String          @id @default(cuid())
+  researchId String
+  research   ResearchProject @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    User            @relation("ResearchProposalStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  title      String
+  summary    String          @db.Text
+  fileId     String?
+  status     String          @default("SUBMITTED")
+  feedback   String?         @db.Text
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([researchId])
+  @@index([studentId])
+  @@index([status])
+}
+
+model ResearchSubmission {
+  id             String          @id @default(cuid())
+  researchId     String
+  research       ResearchProject @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        User            @relation("ResearchSubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  title          String
+  summary        String          @db.Text
+  fileId         String?
+  version        Int             @default(1)
+  status         String          @default("PENDING_REVIEW")
+  mentorFeedback String?         @db.Text
+  reviewedById   String?
+  reviewedBy     User?           @relation("ResearchSubmissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([researchId])
+  @@index([studentId])
+  @@index([status])
+}
+
+model ResearchTask {
+  id          String             @id @default(cuid())
+  researchId  String
+  research    ResearchProject    @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  mentorId    String
+  mentor      User               @relation("ResearchTaskMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  studentId   String?
+  student     User?              @relation("ResearchTaskStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  title       String
+  description String             @db.Text
+  dueDate     DateTime?
+  status      ResearchTaskStatus @default(TODO)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([researchId])
+  @@index([mentorId])
+  @@index([studentId])
+}
+
+model ResearchEvaluation {
+  id                       String          @id @default(cuid())
+  researchId               String
+  research                 ResearchProject @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  studentId                String
+  student                  User            @relation("ResearchEvalStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId                 String
+  mentor                   User            @relation("ResearchEvalMentor", fields: [mentorId], references: [id], onDelete: Restrict)
+  summary                  String          @db.Text
+  score                    Int?
+  recommendedForCompletion Boolean         @default(false)
+  submittedAt              DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+
+  @@unique([researchId, studentId])
+  @@index([mentorId])
+}
+
+model ResearchPublication {
+  id            String    @id @default(cuid())
+  title         String
+  authors       String
+  abstract      String    @db.Text
+  domain        String
+  publishedDate DateTime?
+  references    String?   @db.Text
+  doi           String?
+  externalUrl   String?
+  fileId        String?
+  isPublic      Boolean   @default(false)
+  createdById   String
+  createdBy     User      @relation("ResearchPublicationAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([domain])
+  @@index([isPublic])
+}
+
+model AmbassadorTask {
+  id              String               @id @default(cuid())
+  campaignId      String?
+  ambassadorId    String?
+  ambassador      User?                @relation("AmbassadorTaskAssignee", fields: [ambassadorId], references: [id], onDelete: SetNull)
+  title           String
+  instructions    String               @db.Text
+  deliverableSpec String?              @db.Text
+  dueDate         DateTime?
+  status          AmbassadorTaskStatus @default(TODO)
+  evidenceFileId  String?
+  submissionNote  String?              @db.Text
+  adminFeedback   String?              @db.Text
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([ambassadorId])
+  @@index([campaignId])
+  @@index([status])
+}
+
+model AmbassadorAchievement {
+  id               String   @id @default(cuid())
+  ambassadorId     String
+  ambassador       User     @relation("AmbassadorAchievementHolder", fields: [ambassadorId], references: [id], onDelete: Cascade)
+  title            String
+  description      String?  @db.Text
+  recognizedById   String
+  recognizedBy     User     @relation("AmbassadorAchievementIssuer", fields: [recognizedById], references: [id], onDelete: Restrict)
+  certificateRef   String?  @unique
+  issuedDocumentId String?  @unique
+  awardedAt        DateTime @default(now())
+
+  @@index([ambassadorId])
+}
+
+/* ==========================================
+   NOTIFICATIONS, EMAIL, MESSAGING & SUPPORT
+========================================== */
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  NOT_CONFIGURED
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum FileVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model NotificationPreference {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inAppEnabled       Boolean  @default(true)
+  emailEnabled       Boolean  @default(true)
+  internshipEmails   Boolean  @default(true)
+  courseEmails       Boolean  @default(true)
+  researchEmails     Boolean  @default(true)
+  ambassadorEmails   Boolean  @default(true)
+  messageEmails      Boolean  @default(true)
+  announcementEmails Boolean  @default(true)
+  updatedAt          DateTime @updatedAt
+}
+
+model EmailLog {
+  id                String              @id @default(cuid())
+  userId            String?
+  user              User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  recipientEmail    String
+  emailType         String
+  subject           String
+  status            EmailDeliveryStatus @default(PENDING)
+  providerMessageId String?
+  errorMessage      String?             @db.Text
+  idempotencyKey    String?             @unique
+  attempts          Int                 @default(0)
+  lastAttemptAt     DateTime?
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+
+  @@index([recipientEmail])
+  @@index([emailType])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Conversation {
+  id            String                    @id @default(cuid())
+  subject       String?
+  isSupport     Boolean                   @default(false)
+  createdById   String
+  createdBy     User                      @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime                  @default(now())
+  participants  ConversationParticipant[]
+  messages      Message[]
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+
+  @@index([lastMessageAt])
+  @@index([isSupport])
+}
+
+model ConversationParticipant {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadAt     DateTime?
+  joinedAt       DateTime     @default(now())
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("ConversationMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body           String       @db.Text
+  fileId         String?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}
+
+model Announcement {
+  id            String             @id @default(cuid())
+  title         String
+  body          String             @db.Text
+  targetRoles   RoleKey[]
+  targetUserIds String[]
+  status        AnnouncementStatus @default(DRAFT)
+  scheduledFor  DateTime?
+  publishedAt   DateTime?
+  createdById   String
+  createdBy     User               @relation("AnnouncementAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([status])
+  @@index([publishedAt])
+}
+
+model SupportTicketMessage {
+  id         String        @id @default(cuid())
+  ticketId   String
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId   String
+  sender     User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body       String        @db.Text
+  isInternal Boolean       @default(false)
+  createdAt  DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}

@@ -1,26 +1,96 @@
 @import "tailwindcss";
 
+/* =================================
+   ECOWEAVE TECHNOLOGIES
+   OFFICIAL DESIGN SYSTEM
+================================= */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #FDF6ED;
+  --foreground: #1F1912;
+
+  --navbar: #FBF8EE;
+  --surface: #FEFCFB;
+
+  --primary: #5E442F;
+  --secondary: #7C5E44;
+  --accent: #F3E2C1;
+
+  --border: #E6DED2;
+  --soft-beige: #F7ECDB;
+
+  --white: #FFFFFF;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+
+  --color-navbar: var(--navbar);
+  --color-surface: var(--surface);
+
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+
+  --color-border: var(--border);
+  --color-soft-beige: var(--soft-beige);
+
+  --color-cream: #FDF6ED;
+  --color-ivory: #FBF8EE;
+  --color-espresso: #1F1912;
+  --color-chocolate: #5E442F;
+  --color-taupe: #7C5E44;
+  --color-champagne: #F3E2C1;
+
+  --font-sans: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", Arial, sans-serif;
+  --font-serif: var(--font-cormorant-garamond), "Cormorant Garamond", Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+button,
+a {
+  cursor: pointer;
+}
+
+button {
+  transition: all 0.2s ease;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.academic-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(94, 68, 47, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(94, 68, 47, 0.055) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.editorial-divider {
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    var(--border) 15%,
+    var(--border) 85%,
+    transparent
+  );
 }
